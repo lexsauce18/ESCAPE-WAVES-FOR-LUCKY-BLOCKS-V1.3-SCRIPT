@@ -1,0 +1,612 @@
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+
+local Window = Rayfield:CreateWindow({
+   Name = "Alpha Hub | Escape Waves For Lucky Blocks V.1.3",
+   LoadingTitle = "Alpha Hub Script",
+   LoadingSubtitle = "Alpha Hub Team",
+   ConfigurationSaving = {
+      Enabled = true,
+      FolderName = "AlphaHub_LuckyBlocks",
+      FileName = "Config"
+   },
+   Discord = {
+      Enabled = true,
+      Invite = "https://discord.gg/Suk9CryHvx",
+      RememberJoins = true
+   },
+   KeySystem = false
+})
+
+-- --- CONFIGURATION ---
+local ESP_Enabled = false
+local SelectedRarities = {}
+local ShowAll = false 
+local ESP_Objects = {}
+
+-- Expanded List including your requested special blocks
+local RarityList = {
+    "All", "Common Lucky Block", "Rare Lucky Block", "Epic Lucky Block", "Legendary Lucky Block", 
+    "Mythic Lucky Block", "Secret Lucky Block", "Brainrot God Lucky Block", 
+    "Divine Lucky Block", "Exclusive Lucky Block", "OG Lucky Block",
+    "Lava Lucky Block", "Water Lucky Block", "Fire Lucky Block", "Ghost Lucky Block", 
+    "Los Secret Lucky Block", "67 Lucky Block", "Los Legendary Lucky Block", 
+    "Frozen Lucky Block", "Hacker Lucky Block", "Galaxy Lucky Block", "Los Mythic Lucky Block",
+}
+
+-- Initialize all as false (None)
+for _, name in pairs(RarityList) do SelectedRarities[name] = false end
+
+-- Colors for the new blocks (Defaults to White if not specifically listed)
+local RarityColors = {
+    ["Common Lucky Block"] = Color3.fromRGB(163, 162, 165),
+    ["Rare Lucky Block"] = Color3.fromRGB(0, 162, 255),
+    ["Epic Lucky Block"] = Color3.fromRGB(170, 0, 255),
+    ["Legendary Lucky Block"] = Color3.fromRGB(255, 187, 0),
+    ["Mythic Lucky Block"] = Color3.fromRGB(255, 0, 0),
+    ["Secret Lucky Block"] = Color3.fromRGB(0, 255, 238),
+    ["Brainrot God Lucky Block"] = Color3.fromRGB(255, 0, 127),
+    ["Lava Lucky Block"] = Color3.fromRGB(255, 68, 0),
+    ["Fire Lucky Block"] = Color3.fromRGB(255, 128, 0),
+    ["Water Lucky Block"] = Color3.fromRGB(0, 200, 255),
+    ["Frozen Lucky Block"] = Color3.fromRGB(180, 240, 255),
+    ["Galaxy Lucky Block"] = Color3.fromRGB(120, 0, 255),
+    ["Hacker Lucky Block"] = Color3.fromRGB(0, 255, 0),
+    ["Ghost Lucky Block"] = Color3.fromRGB(200, 200, 255),
+    ["Los Mythic Lucky Block"] = Color3.fromRGB(249, 102, 215),
+    ["Rainbow Lucky Block"] = Color3.fromRGB(231, 142, 245),
+    ["Divine Lucky Block"] = Color3.fromRGB(255, 215, 0),
+}
+
+-- --- CORE ESP FUNCTIONS ---
+local function CreateESP(object)
+    if not object:IsA("Model") then return end
+    
+    -- Cleanup
+    if object:FindFirstChild("AlphaHighlight") then object.AlphaHighlight:Destroy() end
+    if object:FindFirstChild("AlphaTag") then object.AlphaTag:Destroy() end
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "AlphaHighlight"
+    highlight.FillTransparency = 0.5
+    highlight.OutlineColor = Color3.new(1, 1, 1)
+    highlight.FillColor = RarityColors[object.Name] or Color3.new(1, 1, 1)
+    highlight.Enabled = false 
+    highlight.Parent = object
+
+    local bill = Instance.new("BillboardGui")
+    bill.Name = "AlphaTag"
+    bill.AlwaysOnTop = true
+    bill.Size = UDim2.new(0, 120, 0, 30)
+    bill.ExtentsOffset = Vector3.new(0, 3, 0)
+    bill.Enabled = false
+    bill.Parent = object
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Parent = bill
+    lbl.BackgroundTransparency = 1
+    lbl.Size = UDim2.new(1, 0, 1, 0)
+    lbl.Text = object.Name
+    lbl.TextColor3 = highlight.FillColor
+    lbl.TextStrokeTransparency = 0.5
+    lbl.TextSize = 14
+    lbl.Font = Enum.Font.SourceSansBold
+    
+    table.insert(ESP_Objects, {Obj = object, High = highlight, Tag = bill})
+    
+    -- Instant visibility check for the newly created object
+    local isVisible = ESP_Enabled and (ShowAll or SelectedRarities[object.Name])
+    highlight.Enabled = isVisible
+    bill.Enabled = isVisible
+end
+
+local function RefreshVisibility()
+    for i = #ESP_Objects, 1, -1 do
+        local data = ESP_Objects[i]
+        if data.Obj and data.Obj.Parent then
+            local isVisible = ESP_Enabled and (ShowAll or SelectedRarities[data.Obj.Name] == true)
+            data.High.Enabled = isVisible
+            data.Tag.Enabled = isVisible
+        else
+            table.remove(ESP_Objects, i)
+        end
+    end
+end
+
+-- 1. INITIALIZE GLOBAL TOGGLE
+_G.InfiniteJumpEnabled = false 
+
+-- 2. THE LOGIC (This runs in the background)
+game:GetService("UserInputService").JumpRequest:Connect(function()
+    if _G.InfiniteJumpEnabled then
+        local Character = game.Players.LocalPlayer.Character
+        local Root = Character and Character:FindFirstChild("HumanoidRootPart")
+        local Hum = Character and Character:FindFirstChildOfClass("Humanoid")
+
+        if Root and Hum then
+            -- This manually forces the character upward
+            Root.Velocity = Vector3.new(Root.Velocity.X, Hum.JumpPower, Root.Velocity.Z)
+        end
+    end
+end)
+
+-- --- BACKGROUND AUTO-DELETE LOGIC ---
+task.spawn(function()
+    local function cleanPositions(char)
+        local hrp = char:WaitForChild("HumanoidRootPart", 10)
+        
+        for i = 1, 10 do 
+            if not char or not char.Parent then break end
+
+            if hrp then
+                local targets = {hrp:FindFirstChild("RootAttachment"), hrp:FindFirstChild("RootRigAttachment")}
+                for _, att in pairs(targets) do
+                    if att then
+                        local orig = att:FindFirstChild("OriginalPosition")
+                        if orig then orig:Destroy() end
+                    end
+                end
+            end
+
+            for _, part in pairs(char:GetChildren()) do
+                if part:IsA("BasePart") then
+                    local pObj = part:FindFirstChild("OriginalPosition")
+                    local sObj = part:FindFirstChild("OriginalSize")
+                    if pObj then pObj:Destroy() end
+                    if sObj then sObj:Destroy() end
+                end
+            end
+            task.wait(0.5) 
+        end
+    end
+
+    if game.Players.LocalPlayer.Character then task.spawn(cleanPositions, game.Players.LocalPlayer.Character) end
+    game.Players.LocalPlayer.CharacterAdded:Connect(cleanPositions)
+end)
+
+-- Tabs
+local MainTab = Window:CreateTab("Main", 10747373176)
+local GameTab = Window:CreateTab("Game Tab", 4483345998)
+local TeleportTab = Window:CreateTab("Teleport", 4483345998)
+local AutomationTab = Window:CreateTab("Automation", 13013620353)
+local SettingsTab = Window:CreateTab("Settings", 4483362458)
+
+--- MAIN TAB ---
+
+MainTab:CreateSection("Player Info")
+MainTab:CreateLabel("Username: " .. game.Players.LocalPlayer.Name)
+MainTab:CreateLabel("User ID: " .. game.Players.LocalPlayer.UserId)
+
+MainTab:CreateSection("Game Info")
+MainTab:CreateLabel("Game: Escape Waves For Lucky Blocks")
+
+MainTab:CreateSection("Community")
+MainTab:CreateButton({
+   Name = "Copy Discord Link",
+   Callback = function()
+       setclipboard("https://discord.gg/Suk9CryHvx")
+       Rayfield:Notify({
+          Title = "Clipboard",
+          Content = "Discord link copied!",
+          Duration = 3,
+          Image = 4483362458,
+       })
+   end,
+})
+
+-- Automatically copy on load
+setclipboard("https://discord.gg/DQPKkJVGpm")
+
+MainTab:CreateSection("Event Dashboard")
+local NextEventLabel = MainTab:CreateLabel("Next: Loading...")
+local EventTimerLabel = MainTab:CreateLabel("Timer: Loading...")
+
+-- Logic to update Event Info in real-time
+task.spawn(function()
+    while true do
+        pcall(function()
+            local frame = workspace.Map.ActualMap.LavaEventSign.Main.Gui.Frame
+            local timerObj = frame.Timer
+            local primaryObj = frame.Primary
+
+            -- Update Timer Label
+            if timerObj then
+                local timeText = timerObj.Text
+                if timeText == "00:00" then
+                    EventTimerLabel:Set("Timer: 🔥 EVENT ACTIVE 🔥")
+                else
+                    EventTimerLabel:Set("Timer: " .. timeText)
+                end
+            end 
+        
+           -- Update Next Event Label
+            if primaryObj then
+                NextEventLabel:Set("Next: " .. primaryObj.Text)
+            end
+        end)
+
+        task.wait(1) -- Update every second
+    end
+end)
+
+--- GAME TAB ---
+
+GameTab:CreateSection("Lucky Block ESP")
+
+GameTab:CreateToggle({
+   Name = "Enable ESP",
+   CurrentValue = false,
+   Flag = "ESP_Toggle",
+   Callback = function(Value)
+      ESP_Enabled = Value
+      RefreshVisibility()
+   end,
+})
+
+GameTab:CreateDropdown({
+   Name = "Filter Rarities",
+   Options = RarityList,
+   CurrentOption = {"None"}, 
+   MultipleOptions = true,
+   Flag = "ESP_Rarities",
+   Callback = function(Options)
+      ShowAll = false
+      for _, r in pairs(RarityList) do SelectedRarities[r] = false end
+      
+      for _, v in pairs(Options) do 
+          if v == "All" then 
+              ShowAll = true 
+          else
+              SelectedRarities[v] = true 
+          end
+      end
+      RefreshVisibility()
+   end,
+})
+
+GameTab:CreateButton({
+   Name = "Refresh Lucky Blocks",
+   Callback = function()
+       local friends = workspace:FindFirstChild("Live") and workspace.Live:FindFirstChild("Friends")
+       if friends then
+           for _, v in pairs(friends:GetChildren()) do CreateESP(v) end
+       end
+       RefreshVisibility()
+       Rayfield:Notify({Title = "ESP", Content = "Scanning complete.", Duration = 2})
+   end,
+})
+
+-- --- INSTANT SPAWN DETECTION ---
+task.spawn(function()
+    local friends = workspace:WaitForChild("Live"):WaitForChild("Friends")
+    friends.ChildAdded:Connect(function(child)
+        -- No wait() here for instant display
+        CreateESP(child)
+    end)
+end)
+
+-- Initial Map Scan
+local startFriends = workspace:FindFirstChild("Live") and workspace.Live:FindFirstChild("Friends")
+if startFriends then
+    for _, v in pairs(startFriends:GetChildren()) do CreateESP(v) end
+end
+
+GameTab:CreateSection("Movement Mods")
+
+GameTab:CreateSlider({
+    Name = "WalkSpeed",
+    Range = {16, 300},
+    Increment = 1,
+    Suffix = "Speed",
+    CurrentValue = 16,
+    Flag = "SliderSpeed", 
+    Callback = function(Value)
+        pcall(function() 
+            Player.Character.Humanoid.WalkSpeed = Value 
+        end)
+    end,
+})
+
+GameTab:CreateSlider({
+    Name = "JumpPower",
+    Range = {50, 400},
+    Increment = 1,
+    Suffix = "Jump",
+    CurrentValue = 50,
+    Flag = "SliderJump", 
+    Callback = function(Value)
+        pcall(function() 
+            local hum = Player.Character.Humanoid
+            hum.UseJumpPower = true 
+            hum.JumpPower = Value 
+        end)
+    end,
+})
+
+GameTab:CreateToggle({
+    Name = "Infinite Jump",
+    CurrentValue = false,
+    Flag = "InfJump",
+    Callback = function(Value)
+        _G.InfiniteJumpEnabled = Value
+    end,
+})
+
+local flying = false
+local speed = 50
+local bv, bg
+
+GameTab:CreateToggle({
+    Name = "Fly",
+    CurrentValue = false,
+    Flag = "FlyToggle",
+    Callback = function(Value)
+        flying = Value
+        local char = Player.Character
+        if flying then
+            local root = char:FindFirstChild("HumanoidRootPart")
+            if not root then return end
+            
+            bv = Instance.new("BodyVelocity", root)
+            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+            
+            bg = Instance.new("BodyGyro", root)
+            bg.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+            bg.P = 9000
+            
+            task.spawn(function()
+                while flying and char:FindFirstChild("Humanoid") and char.Humanoid.Health > 0 do
+                    bg.CFrame = workspace.CurrentCamera.CFrame
+                    local direction = Vector3.new(0,0,0)
+                    local UIS = game:GetService("UserInputService")
+                    
+                    if UIS:IsKeyDown(Enum.KeyCode.W) then direction = direction + workspace.CurrentCamera.CFrame.LookVector end
+                    if UIS:IsKeyDown(Enum.KeyCode.S) then direction = direction - workspace.CurrentCamera.CFrame.LookVector end
+                    if UIS:IsKeyDown(Enum.KeyCode.A) then direction = direction - workspace.CurrentCamera.CFrame.RightVector end
+                    if UIS:IsKeyDown(Enum.KeyCode.D) then direction = direction + workspace.CurrentCamera.CFrame.RightVector end
+                    
+                    bv.Velocity = direction * speed
+                    task.wait()
+                end
+                if bv then bv:Destroy() end
+                if bg then bg:Destroy() end
+            end)
+        else
+            if bv then bv:Destroy() end
+            if bg then bg:Destroy() end
+        end
+    end,
+})
+
+--- TELEPORT TAB ---
+
+local TweenService = game:GetService("TweenService")
+local TeleportRoot = game.Players.LocalPlayer.Character:WaitForChild("HumanoidRootPart")
+
+-- Rarity Locations Data
+local locations = {
+    {name = "Common", pos = Vector3.new(783.5, -1.8, -14.3)},
+    {name = "Rare", pos = Vector3.new(783.5, -1.8, 45.8)},
+    {name = "Epic", pos = Vector3.new(783.5, -1.8, 140.4)},
+    {name = "Legendary", pos = Vector3.new(783.5, -1.8, 320)},
+    {name = "Mythic", pos = Vector3.new(783.5, -1.8, 657.3)},
+    {name = "Secret", pos = Vector3.new(783.5, -1.8, 1156.3)},
+    {name = "Brainrot God", pos = Vector3.new(783.5, -1.8, 1731.8)},
+    {name = "Divine", pos = Vector3.new(783.5, -1.8, 2450.4)},
+    {name = "Exclusive", pos = Vector3.new(783.5, -1.8, 3421.9)},
+    {name = "OG", pos = Vector3.new(783.5, -1.8, 4740)}
+}
+
+-- Logic to find where the player is currently standing
+local function getClosestIndex()
+    local char = game.Players.LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return 1 end
+    
+    local rootPos = char.HumanoidRootPart.Position
+    local closestIndex = 1
+    local shortestDistance = math.huge
+    
+    for i, loc in ipairs(locations) do
+        local distance = (rootPos - loc.pos).Magnitude
+        if distance < shortestDistance then
+            shortestDistance = distance
+            closestIndex = i
+        end
+    end
+    return closestIndex
+end
+
+-- Teleport Execution
+local function smoothTeleport(index)
+    local char = game.Players.LocalPlayer.Character
+    local rootPart = char:FindFirstChild("HumanoidRootPart")
+    
+    if rootPart then
+        local targetPos = locations[index].pos
+        local tweenInfo = TweenInfo.new(1.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+        local tween = TweenService:Create(rootPart, tweenInfo, {CFrame = CFrame.new(targetPos)})
+        
+        Rayfield:Notify({
+            Title = "Teleporting",
+            Content = "Moving to: " .. locations[index].name,
+            Duration = 2,
+            Image = 4483345998,
+        })
+        
+        tween:Play()
+    end
+end
+
+TeleportTab:CreateSection("Gap Navigation")
+
+TeleportTab:CreateButton({
+   Name = "Gap Up (Next Location)",
+   Callback = function()
+       local currentIndex = getClosestIndex()
+       if currentIndex < #locations then
+           smoothTeleport(currentIndex + 1)
+       else
+           Rayfield:Notify({Title = "Error", Content = "You are already at the highest tier!", Duration = 2})
+       end
+   end,
+})
+
+TeleportTab:CreateButton({
+   Name = "Gap Down (Previous Location)",
+   Callback = function()
+       local currentIndex = getClosestIndex()
+       if currentIndex > 1 then
+           smoothTeleport(currentIndex - 1)
+       else
+           Rayfield:Notify({Title = "Error", Content = "You are already at the lowest tier!", Duration = 2})
+       end
+   end,
+})
+
+--- AUTOMATION TAB ---
+
+AutomationTab:CreateSection("Upgrades")
+
+-- Speed Upgrade: Dropdown & Manual Button
+AutomationTab:CreateDropdown({
+   Name = "Speed Upgrade Amount",
+   Options = {"x1", "x5", "x10"},
+   CurrentOption = {"x1"},
+   Callback = function(Option)
+      local val = Option[1]
+      if val == "x1" then _G.UpgradeAmount = 1
+      elseif val == "x5" then _G.UpgradeAmount = 2
+      elseif val == "x10" then _G.UpgradeAmount = 3
+      end
+   end,
+})
+
+AutomationTab:CreateButton({
+   Name = "Upgrade Speed (Once)",
+   Callback = function()
+       pcall(function()
+           game:GetService("ReplicatedStorage").SharedModules.Network.Remotes["Buy Speed Upgrade"]:FireServer(_G.UpgradeAmount)
+       end)
+       Rayfield:Notify({Title = "Upgrade", Content = "Speed upgrade purchased!", Duration = 2})
+   end,
+})
+
+AutomationTab:CreateToggle({
+   Name = "Auto Upgrade Speed (Continuous)",
+   CurrentValue = false,
+   Callback = function(Value)
+      _G.AutoUpgradeSpeed = Value
+      task.spawn(function()
+          while _G.AutoUpgradeSpeed do
+              pcall(function()
+                  game:GetService("ReplicatedStorage").SharedModules.Network.Remotes["Buy Speed Upgrade"]:FireServer(_G.UpgradeAmount)
+              end)
+              task.wait(0.5)
+          end
+      end)
+   end,
+})
+
+-- --- CARRY LIMIT UPGRADES ---
+
+AutomationTab:CreateButton({
+   Name = "Upgrade Carry (Once)",
+   Callback = function()
+       pcall(function()
+           game:GetService("ReplicatedStorage"):WaitForChild("SharedModules"):WaitForChild("Network"):WaitForChild("Remotes"):WaitForChild("Upgrade Carry Limit"):FireServer()
+       end)
+       Rayfield:Notify({Title = "Upgrade", Content = "Carry Limit upgrade purchased!", Duration = 2})
+   end,
+})
+
+AutomationTab:CreateToggle({
+   Name = "Auto Upgrade Carry",
+   CurrentValue = false,
+   Callback = function(Value)
+      _G.AutoUpgradeCarry = Value
+      task.spawn(function()
+          local carryRemote = game:GetService("ReplicatedStorage"):WaitForChild("SharedModules"):WaitForChild("Network"):WaitForChild("Remotes"):WaitForChild("Upgrade Carry Limit")
+          while _G.AutoUpgradeCarry do
+              pcall(function()
+                  carryRemote:FireServer()
+              end)
+              task.wait(1) -- Adjust timing as needed
+          end
+      end)
+   end,
+})
+
+AutomationTab:CreateSection("Brainrot & Collection")
+
+-- Auto Collect Earnings
+AutomationTab:CreateToggle({
+   Name = "Auto Collect Money",
+   CurrentValue = false,
+   Callback = function(Value)
+      _G.AutoCollect = Value
+      task.spawn(function()
+          local collectRemote = game:GetService("ReplicatedStorage"):WaitForChild("SharedModules"):WaitForChild("Network"):WaitForChild("Remotes"):WaitForChild("Collect Earnings")
+          while _G.AutoCollect do
+              pcall(function()
+                  for i = 1, 15 do
+                      if not _G.AutoCollect then break end
+                      collectRemote:FireServer(tostring(i))
+                  end
+              end)
+              task.wait(1)
+          end
+      end)
+   end,
+})
+
+-- Auto Upgrade Brainrots
+AutomationTab:CreateToggle({
+   Name = "Auto Upgrade All Brainrots",
+   CurrentValue = false,
+   Callback = function(Value)
+      _G.AutoUpgradeBrainrots = Value
+      task.spawn(function()
+          local upgradeRemote = game:GetService("ReplicatedStorage"):WaitForChild("SharedModules"):WaitForChild("Network"):WaitForChild("Remotes"):WaitForChild("Upgrade Friend")
+          while _G.AutoUpgradeBrainrots do
+              pcall(function()
+                  for i = 1, 15 do
+                      if not _G.AutoUpgradeBrainrots then break end
+                      upgradeRemote:FireServer(tostring(i))
+                  end
+              end)
+              task.wait(1)
+          end
+      end)
+   end,
+})
+
+AutomationTab:CreateSection("Rebirth Automation")
+
+-- NEW: Auto Rebirth (Direct Remote)
+AutomationTab:CreateToggle({
+   Name = "Auto Rebirth",
+   CurrentValue = false,
+   Callback = function(Value)
+      _G.AutoRebirth = Value
+      task.spawn(function()
+          local rebirthRemote = game:GetService("ReplicatedStorage"):WaitForChild("SharedModules"):WaitForChild("Network"):WaitForChild("Remotes"):WaitForChild("Rebirth")
+          while _G.AutoRebirth do
+              pcall(function()
+                  rebirthRemote:FireServer()
+              end)
+              task.wait(2) -- Rebirthing usually has a slight cooldown or UI delay
+          end
+      end)
+   end,
+})
+
+--- SETTINGS TAB ---
+SettingsTab:CreateSection("Information")
+SettingsTab:CreateLabel("Alpha Hub | Escape Waves For Lucky Blocks V.1.3")
+
+SettingsTab:CreateSection("UI Management")
+SettingsTab:CreateButton({
+   Name = "Destroy UI",
+   Callback = function()
+       Rayfield:Destroy()
+   end,
+})
